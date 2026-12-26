@@ -124,7 +124,7 @@ type OurPool = {
 
 /** dry-run: /pools API 로 우리 데이터 로드(DB 불필요) */
 async function loadOursFromApi(): Promise<OurPool[]> {
-  const url = process.env.POOLS_API || 'https://oneul-swim.duckdns.org/pools';
+  const url = process.env.POOLS_API || 'https://swim-api.codaloft.com/pools';
   const res = await fetch(url);
   const body = (await res.json()) as OurPool[] | { pools?: OurPool[] };
   return Array.isArray(body) ? body : body.pools || [];

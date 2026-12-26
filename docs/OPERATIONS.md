@@ -31,7 +31,7 @@
   비밀값(DB 비밀번호·`ADMIN_TOKEN`·VAPID 개인키)이 들어 있는 파일이다. `scripts/deploy.sh` 가 태그를 `sed -i` 로 고쳐 써도
   권한은 유지된다(확인: `stat -c %a ~/app/.env`).
 - **마이그레이션**: 기존 DB 를 옮겨 오면 아래 2번의 채택 절차, 빈 DB 면 `migrate deploy` 만.
-- **DuckDNS 계정·서브도메인 발급**, `API_DOMAIN` 교체 (아래 5번).
+- **Cloudflare DNS 레코드 생성**, `API_DOMAIN` 설정 (아래 5번).
 - **healthchecks.io 무료 계정**에서 체크 3개 생성 후 URL 을 크론/스크립트에 주입 (아래 4번).
 - **백업 크론 등록** (아래 3번).
 - **VAPID 키 발급** 후 `.env` 의 `VAPID_PUBLIC_KEY/PRIVATE_KEY` 설정
@@ -58,9 +58,9 @@ gh workflow run server-ops.yml -R Yeonji-Gonji/oneul-swim-backend --ref main -f 
 `.github/workflows/deploy.yml` 의 잡 하나(`deploy`)가 차례로:
 
 1. arm64 러너(`ubuntu-24.04-arm`)에서 이미지를 빌드해 GHCR 에 **불변 태그 `sha-<short>`** 로 푸시한다. `latest` 는 쓰지 않는다.
-2. 서버 호스트 키 지문이 리포 변수 `SSH_HOST_KEY_FP` 와 같은지 확인한 뒤 `docker-compose.yml`·`Caddyfile`·`scripts/deploy.sh`·`scripts/backup.sh`·`scripts/duckdns.sh` 를 서버 `~/app` 에 동기화한다.
+2. 서버 호스트 키 지문이 리포 변수 `SSH_HOST_KEY_FP` 와 같은지 확인한 뒤 `docker-compose.yml`·`Caddyfile`·`scripts/deploy.sh`·`scripts/backup.sh` 를 서버 `~/app` 에 동기화한다.
 3. SSH 로 `~/app/scripts/deploy.sh sha-<short>` 를 실행한다.
-4. 운영 URL 스모크: `https://oneul-swim.duckdns.org/health` 의 `status` 가 `ok` 이고 `/pools` 의 `_meta.source` 가 `db` 인지 본다.
+4. 운영 URL 스모크: `https://swim-api.codaloft.com/health` 의 `status` 가 `ok` 이고 `/pools` 의 `_meta.source` 가 `db` 인지 본다.
    `file` 이면 API 는 떴지만 DB 조회가 실패해 정적 파일로 답하는 상태다. 이 단계가 실패해도 서버는 이미 새 버전이므로 원인을 보고 롤백할지 정한다.
 
 `scripts/deploy.sh` 가 하는 일(순서대로):
@@ -81,8 +81,8 @@ docker compose up -d --no-build api caddy
 서버 `.env` 의 `API_IMAGE_TAG` 가 "지금 떠 있는 버전"의 단일 사실이다. 헬스체크를 통과한 뒤에만 기록되므로 배포가 중간에 끊겨도 값이 어긋나지 않는다.
 확인: `grep API_IMAGE_TAG ~/app/.env`.
 
-- 배포가 서버에 동기화하는 파일은 `docker-compose.yml`·`Caddyfile`·`scripts/deploy.sh`·`scripts/backup.sh`·`scripts/duckdns.sh` 다. 서버 크론은
-  `~/app/scripts/` 의 사본을 실행하므로, 두 크론 스크립트도 리포에서 고쳐 배포하면 서버에 간다. 서버 파일을 손으로 고치지 않는다(다음 배포가 덮어쓴다).
+- 배포가 서버에 동기화하는 파일은 `docker-compose.yml`·`Caddyfile`·`scripts/deploy.sh`·`scripts/backup.sh` 다. 서버 크론은
+  `~/app/scripts/` 의 사본을 실행하므로, 크론 스크립트(`backup.sh`)도 리포에서 고쳐 배포하면 서버에 간다. 서버 파일을 손으로 고치지 않는다(다음 배포가 덮어쓴다).
 - 이미지는 `linux/arm64` 로 빌드한다(서버가 Oracle A1). arm64 네이티브 러너라 QEMU 를 쓰지 않으며, amd64 이미지는 서버에서 뜨지 않는다.
 - Caddyfile 만 고친 커밋도 배포가 돈다. caddy 는 Caddyfile 을 파일 하나로 바인드 마운트해서, 동기화로 파일이 바뀌어도 떠 있는 caddy 는 재시작 전까지
   옛 내용을 본다. `deploy.sh` 가 끝에서 차이를 보고 재시작한다(수 초 동안 이 서버의 HTTPS 가 끊긴다. 같은 caddy 를 쓰는 다른 스택 포함).
@@ -247,26 +247,24 @@ healthchecks.io 는 "정해진 주기에 핑이 안 오면 알림"을 무료로 
 
 ---
 
-## 5. 도메인 (DuckDNS 무료 서브도메인)
+## 5. 도메인 (Cloudflare DNS)
 
-1. https://www.duckdns.org 로그인(GitHub/Google) → 서브도메인 생성(예: `oneul-swim`).
-   → 도메인은 `oneul-swim.duckdns.org`, 토큰은 계정 페이지 상단에 표시.
-2. 서버 `.env` 의 `API_DOMAIN` 을 그 주소로 교체:
+API 주소는 `swim-api.codaloft.com` 이고 `codaloft.com` 의 DNS 는 Cloudflare 가 맡습니다.
+
+1. Cloudflare DNS 에 `swim-api` A 레코드를 서버 공인 IP 로 만들고 프록시를 끕니다(DNS only). 프록시를 켜면 caddy 가 인증서를 발급받지 못합니다.
+   `dig +short swim-api.codaloft.com` 이 서버 IP 를 답하는지 확인합니다. 서버 공인 IP 가 바뀌면 이 레코드를 손으로 고칩니다(같은 서버를 가리키는 aether-takt API 레코드도 함께).
+2. 서버 `.env` 의 `API_DOMAIN` 을 그 주소로 둡니다:
    ```
-   API_DOMAIN=oneul-swim.duckdns.org
+   API_DOMAIN=swim-api.codaloft.com
    ```
-   Caddyfile 은 `{$API_DOMAIN}` 이라 코드 변경 없이 HTTPS 인증서를 자동 발급한다.
-   `docker compose up -d caddy` 로 반영.
-3. IP 가 바뀌는 환경이면 `scripts/duckdns.sh` 를 크론으로(5분마다) 돌려 IP 를 갱신:
-   ```cron
-   */5 * * * * DUCKDNS_DOMAIN=oneul-swim DUCKDNS_TOKEN=<token> $HOME/app/scripts/duckdns.sh >> $HOME/duckdns.log 2>&1
-   ```
-   (Oracle A1 은 고정 공인 IP라 필수는 아니지만, 재부팅/재할당 대비로 걸어두면 안전.)
-4. 프론트(Vercel)의 API base URL 과 `CORS_ORIGINS` 도 새 도메인에 맞춰 갱신.
-5. 크론이 `>>` 로 쌓는 홈 폴더 로그는 logrotate 가 주 1회 돌려 4주치만 남긴다. 서버에만 있는 파일이라 새 서버에서는 손으로 만든다:
+   Caddyfile 은 `{$API_DOMAIN}` 이라 코드 변경 없이 HTTPS 인증서를 자동 발급합니다. `docker compose up -d caddy` 로 반영합니다.
+   레코드가 없는 채로 반영하면 인증서 발급이 실패를 거듭하므로 1번을 먼저 합니다.
+3. 서버 `.env` 의 `CORS_ORIGINS` 에 웹 주소(`https://swim.codaloft.com`)를 넣고 `docker compose up -d api` 로 반영합니다.
+   프론트(Vercel)의 `NEXT_PUBLIC_API_URL` 은 API 주소에 맞추고 재배포합니다.
+4. 크론이 `>>` 로 쌓는 홈 폴더 로그는 logrotate 가 주 1회 돌려 4주치만 남깁니다. 서버에만 있는 파일이라 새 서버에서는 손으로 만듭니다:
    ```bash
    sudo tee /etc/logrotate.d/home-cron-logs >/dev/null <<'EOF'
-   /home/ubuntu/duckdns.log /home/ubuntu/backup.log /home/ubuntu/aether-takt-backup.log {
+   /home/ubuntu/backup.log /home/ubuntu/aether-takt-backup.log {
        su ubuntu ubuntu
        weekly
        rotate 4
