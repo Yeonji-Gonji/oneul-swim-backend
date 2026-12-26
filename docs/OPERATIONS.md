@@ -48,7 +48,7 @@ gh workflow run server-ops.yml -R Yeonji-Gonji/oneul-swim-backend --ref main -f 
 gh workflow run server-ops.yml -R Yeonji-Gonji/oneul-swim-backend --ref main -f task=show-state          # 현재 태그·컨테이너·이미지·메모리·디스크
 ```
 
-새 기기의 SSH 접속은 서버 `~/.ssh/authorized_keys` 에 그 기기의 공개키를 넣어야 열린다. 키가 있는 기기에서 `ssh-copy-id -i ~/.ssh/<새키>.pub ubuntu@<서버IP>`,
+새 기기의 SSH 접속은 서버 `~/.ssh/authorized_keys` 에 그 기기의 공개키를 넣어야 열린다. 키가 있는 기기에서 `ssh-copy-id -i ~/.ssh/<새키>.pub <계정>@<서버IP>`,
 없으면 Oracle Cloud 콘솔의 Cloud Shell 또는 인스턴스 "Console connection" 으로 들어가 추가한다. 비밀키는 git·메신저로 옮기지 않는다.
 
 ## 1. 배포 (CD 와 수동이 같은 스크립트)
@@ -252,7 +252,7 @@ healthchecks.io 는 "정해진 주기에 핑이 안 오면 알림"을 무료로 
 API 주소는 `swim-api.codaloft.com` 이고 `codaloft.com` 의 DNS 는 Cloudflare 가 맡습니다.
 
 1. Cloudflare DNS 에 `swim-api` A 레코드를 서버 공인 IP 로 만들고 프록시를 끕니다(DNS only). 프록시를 켜면 caddy 가 인증서를 발급받지 못합니다.
-   `dig +short swim-api.codaloft.com` 이 서버 IP 를 답하는지 확인합니다. 서버 공인 IP 가 바뀌면 이 레코드를 손으로 고칩니다(같은 서버를 가리키는 aether-takt API 레코드도 함께).
+   `dig +short swim-api.codaloft.com` 이 서버 IP 를 답하는지 확인합니다. 서버 공인 IP 가 바뀌면 이 레코드를 손으로 고칩니다(같은 서버를 가리키는 myth-war API 레코드도 함께).
 2. 서버 `.env` 의 `API_DOMAIN` 을 그 주소로 둡니다:
    ```
    API_DOMAIN=swim-api.codaloft.com
@@ -264,8 +264,8 @@ API 주소는 `swim-api.codaloft.com` 이고 `codaloft.com` 의 DNS 는 Cloudfla
 4. 크론이 `>>` 로 쌓는 홈 폴더 로그는 logrotate 가 주 1회 돌려 4주치만 남깁니다. 서버에만 있는 파일이라 새 서버에서는 손으로 만듭니다:
    ```bash
    sudo tee /etc/logrotate.d/home-cron-logs >/dev/null <<'EOF'
-   /home/ubuntu/backup.log /home/ubuntu/aether-takt-backup.log {
-       su ubuntu ubuntu
+   /home/<계정>/backup.log /home/<계정>/myth-war-backup.log {
+       su <계정> <계정>
        weekly
        rotate 4
        compress
@@ -297,14 +297,14 @@ API 주소는 `swim-api.codaloft.com` 이고 `codaloft.com` 의 DNS 는 Cloudfla
 
 ## 7. 같은 서버의 다른 스택 사이트 (caddy `conf.d`)
 
-같은 서버의 다른 compose 스택(지금은 aether-takt API, 서버 `~/aether-takt`)도 이 스택의 caddy 를 입구로 쓴다. 이 스택에서 그 때문에 바뀐 것은 caddy 하나다.
+같은 서버의 다른 compose 스택(지금은 myth-war API, 서버 `~/myth-war`)도 이 스택의 caddy 를 입구로 쓴다. 이 스택에서 그 때문에 바뀐 것은 caddy 하나다.
 
 - caddy 는 `Caddyfile` 끝의 `import /etc/caddy/conf.d/*.caddy` 로 서버 `~/app/conf.d/*.caddy` 조각을 읽는다. 조각이 하나도 없어도 뜬다.
-- caddy 는 compose 기본 네트워크와 외부 네트워크 `caddy_shared` 에 함께 붙는다. 다른 스택은 앱 컨테이너만 `caddy_shared` 에 붙이고, 조각의 업스트림은 그 컨테이너의 서비스 이름이다(예: `aether-api:3100`). 이 스택의 `api`·`db` 는 `caddy_shared` 에 붙이지 않는다.
+- caddy 는 compose 기본 네트워크와 외부 네트워크 `caddy_shared` 에 함께 붙는다. 다른 스택은 앱 컨테이너만 `caddy_shared` 에 붙이고, 조각의 업스트림은 그 컨테이너의 서비스 이름이다(예: `myth-api:3100`). 이 스택의 `api`·`db` 는 `caddy_shared` 에 붙이지 않는다.
 - `import` 와 마운트만 있고 caddy 가 `caddy_shared` 에 붙지 않으면 조각은 읽혀도 업스트림 이름을 풀지 못해 502 가 난다(2026-11-18 로컬 재현).
 - `caddy_shared` 와 `conf.d` 폴더는 `scripts/deploy.sh` 가 없으면 만든다(다른 스택 배포가 먼저 만들었을 수도 있다). `conf.d` 를 docker 가 대신 만들면 root 소유가 돼 다른 스택이 조각을 넣지 못한다.
-- 조각 파일은 그 스택의 배포가 관리한다. aether-takt 배포는 같은 caddy 이미지로 조각을 검사한 뒤 넣고 `caddy reload` 하며, reload 가 실패하면 이전 조각으로 되돌린다. 손으로 고치지 않는다.
-- `caddy_shared` 에 붙는 서비스 이름이 이 스택의 `api`·`db`·`caddy` 와 겹치면 caddy 의 이름 풀이가 갈린다. 다른 스택은 접두사 붙은 이름을 쓴다(aether-takt 는 `aether-api`·`aether-db`).
+- 조각 파일은 그 스택의 배포가 관리한다. myth-war 배포는 같은 caddy 이미지로 조각을 검사한 뒤 넣고 `caddy reload` 하며, reload 가 실패하면 이전 조각으로 되돌린다. 손으로 고치지 않는다.
+- `caddy_shared` 에 붙는 서비스 이름이 이 스택의 `api`·`db`·`caddy` 와 겹치면 caddy 의 이름 풀이가 갈린다. 다른 스택은 접두사 붙은 이름을 쓴다(myth-war 는 `myth-api`·`myth-db`).
 
 깨진 조각 때문에 caddy 가 뜨지 않을 때(이 스택 배포 직후 HTTPS 가 모두 끊기면 먼저 의심한다):
 
@@ -315,7 +315,7 @@ mkdir -p ~/conf.d-aside && mv conf.d/<조각>.caddy ~/conf.d-aside/
 docker compose up -d caddy
 ```
 
-조각은 그 스택에서 고쳐 다시 배포하면 다시 들어간다. aether-takt 쪽 절차는 `Yeonji-Gonji/myth-war` 리포의 `apps/api/deploy/README.md` 다.
+조각은 그 스택에서 고쳐 다시 배포하면 다시 들어간다. myth-war 쪽 절차는 `Yeonji-Gonji/myth-war` 리포의 `apps/api/deploy/README.md` 다.
 
 ---
 
