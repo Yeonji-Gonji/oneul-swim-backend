@@ -46,7 +46,7 @@ concurrency:
 env:
   # GHCR 경로는 소문자여야 한다
   IMAGE: ghcr.io/yeonji-gonji/oneul-swim-backend
-  API_URL: https://oneul-swim.duckdns.org
+  API_URL: https://swim-api.codaloft.com
 
 jobs:
   deploy:
@@ -100,14 +100,14 @@ jobs:
           mv "$RUNNER_TEMP/kh" ~/.ssh/known_hosts
 
       # scripts/ 에는 데이터 적재용 *.ts 도 있어(이미지에 들어감) 서버에는 운영 셸 스크립트 셋만 보낸다.
-      # backup.sh·duckdns.sh 는 서버 크론이 ~/app/scripts/ 의 사본을 실행한다
+      # backup.sh 는 서버 크론이 ~/app/scripts/ 의 사본을 실행한다
       - name: 배포 파일 동기화(docker-compose.yml · Caddyfile · scripts/*.sh → ~/app)
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
         run: |
           set -euo pipefail
-          tar -cf - docker-compose.yml Caddyfile scripts/deploy.sh scripts/backup.sh scripts/duckdns.sh |
+          tar -cf - docker-compose.yml Caddyfile scripts/deploy.sh scripts/backup.sh |
             ssh -i ~/.ssh/id -o BatchMode=yes "$SSH_USER@$SSH_HOST" \
               'mkdir -p ~/app && tar -C ~/app -xf - && chmod +x ~/app/scripts/*.sh'
 
@@ -123,7 +123,7 @@ jobs:
           ssh -i ~/.ssh/id -o BatchMode=yes -o ServerAliveInterval=30 "$SSH_USER@$SSH_HOST" \
             "~/app/scripts/deploy.sh '$TAG'"
 
-      # 사용자가 받는 경로 그대로(DuckDNS → caddy → api → db) 확인한다.
+      # 사용자가 받는 경로 그대로(DNS → caddy → api → db) 확인한다.
       # /pools 의 _meta.source 가 file 이면 API 는 떴지만 DB 조회가 실패해 정적 파일로 답하는 상태다
       - name: 운영 URL 스모크(/health 와 /pools 의 데이터 원천)
         run: |

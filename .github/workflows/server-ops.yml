@@ -57,7 +57,7 @@ jobs:
           remote() { ssh -i ~/.ssh/id -o BatchMode=yes "$SSH_USER@$SSH_HOST" "$@"; }
           case "$TASK" in
             diff-deploy-files)
-              for f in docker-compose.yml Caddyfile scripts/deploy.sh scripts/backup.sh scripts/duckdns.sh; do
+              for f in docker-compose.yml Caddyfile scripts/deploy.sh scripts/backup.sh; do
                 echo "===== $f: 리포(${GITHUB_SHA::7}) → 서버 ====="
                 if remote "cat ~/app/$f" > "$RUNNER_TEMP/server-file" 2>/dev/null; then
                   if diff "$f" "$RUNNER_TEMP/server-file"; then echo "(동일)"; fi

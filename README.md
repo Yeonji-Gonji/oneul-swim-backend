@@ -1,6 +1,6 @@
 # oneul-swim-api
 
-[오늘수영](https://oneul-swim.vercel.app) 백엔드 API. 정적 JSON MVP로 검증을 마친 뒤,
+[오늘수영](https://swim.codaloft.com) 백엔드 API. 정적 JSON MVP로 검증을 마친 뒤,
 백엔드가 있어야만 가능한 기능(제보 수집)부터 단계적으로 도입한다.
 
 ## v1 범위
@@ -79,7 +79,7 @@ PR 게이트는 `.github/workflows/ci.yml` 의 잡 `verify`(main 룰셋 `main-pr
 | 헬스          | `src/health/` (`GET /health`)                                             | DB `SELECT 1` 포함 readiness. 200 이면 DB 연결까지 정상                                                                                                |
 | 데이터 모델   | `prisma/schema.prisma`                                                    | Report · PushSubscription · LessonSubscription · Pool(fees·freeSwim JSON, sido/sigungu, dataStatus) · CrawlSnapshot · FreshnessAlert · AdminPushTarget |
 | 마이그레이션  | `prisma/migrations/`                                                      | 번호순 적용(`0_init` 부터). 되돌릴 수 없으므로 롤백 시 호환성은 [OPERATIONS.md §1](docs/OPERATIONS.md)                                                 |
-| 운영 스크립트 | `scripts/deploy.sh`, `scripts/backup.sh`, `scripts/duckdns.sh`            | 배포·서버 크론. 절차는 [OPERATIONS.md](docs/OPERATIONS.md)                                                                                             |
+| 운영 스크립트 | `scripts/deploy.sh`, `scripts/backup.sh`                                  | 배포·서버 크론. 절차는 [OPERATIONS.md](docs/OPERATIONS.md)                                                                                             |
 
 ## 데이터 적재
 
@@ -99,4 +99,4 @@ PR 게이트는 `.github/workflows/ci.yml` 의 잡 `verify`(main 룰셋 `main-pr
 바뀐 커밋에서 `.github/workflows/deploy.yml` 이 arm64 이미지를 GHCR 에 불변 태그로 올리고 서버에서 `scripts/deploy.sh` 를 실행한 뒤
 운영 URL 을 확인한다(Caddyfile 검사 → 마이그레이션 → 기동 → 헬스체크 → 실패 시 직전 태그로 자동 롤백). 테스트·문서·린트 설정만 바꾼 커밋은 배포하지 않는다.
 그래서 main 에 직접 push 하지 않고 브랜치 → PR → CI 통과 → 머지로 올린다.
-수동 배포·롤백·마이그레이션 채택·Secrets·백업·healthchecks.io·DuckDNS 절차와 운영 함정은 [docs/OPERATIONS.md](docs/OPERATIONS.md).
+수동 배포·롤백·마이그레이션 채택·Secrets·백업·healthchecks.io·도메인 절차와 운영 함정은 [docs/OPERATIONS.md](docs/OPERATIONS.md).
