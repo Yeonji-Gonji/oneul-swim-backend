@@ -21,7 +21,7 @@
 - **GitHub 리포 변수 등록** (같은 화면의 Variables 탭):
   - `SSH_HOST_KEY_FP` = 서버 ed25519 호스트 키 지문. `ssh-keyscan -t ed25519 <서버IP> | ssh-keygen -lf -` 출력의 두 번째 칸(`SHA256:...`).
     `deploy.yml`·`backup-offsite.yml`·`server-ops.yml` 이 이 값과 같은 서버에만 붙는다. 없으면 세 워크플로가 모두 첫 단계에서 실패한다.
-    서버를 다시 만들면 지문이 바뀌므로 갱신한다. 같은 서버를 쓰는 aether-takt 리포의 같은 이름 변수와 값이 같다.
+    서버를 다시 만들면 지문이 바뀌므로 갱신한다. 같은 서버를 쓰는 myth-war 리포의 같은 이름 변수와 값이 같다.
   - `BACKUP_AGE_RECIPIENT` = 외부 백업 암호화용 age 공개키(아래 3번). 없으면 외부 백업 잡이 돌지 않는다.
 - **GHCR 패키지 공개/권한**: 최초 푸시 후 패키지가 private 이면, 서버 pull 을 위해
   GHCR 로그인을 서버에도 1회 해두거나 패키지를 public 으로 전환.
@@ -315,7 +315,7 @@ mkdir -p ~/conf.d-aside && mv conf.d/<조각>.caddy ~/conf.d-aside/
 docker compose up -d caddy
 ```
 
-조각은 그 스택에서 고쳐 다시 배포하면 다시 들어간다. aether-takt 쪽 절차는 `Yeonji-Gonji/aether-takt` 리포의 `apps/api/deploy/README.md` 다.
+조각은 그 스택에서 고쳐 다시 배포하면 다시 들어간다. aether-takt 쪽 절차는 `Yeonji-Gonji/myth-war` 리포의 `apps/api/deploy/README.md` 다.
 
 ---
 
