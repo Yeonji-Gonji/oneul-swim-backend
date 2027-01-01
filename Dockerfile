@@ -12,7 +12,7 @@
 
 # 베이스 이미지는 버전+다이제스트로 고정한다(같은 태그도 다시 빌드되면 내용이 바뀐다). 올리는 건 Dependabot PR(.github/dependabot.yml).
 # 외부 이미지를 가리키는 FROM 은 이 한 줄뿐이고 나머지 단계는 여기서 갈라진다
-FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS base
+FROM node:22.24.0-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS base
 # Prisma 는 OpenSSL 버전을 보고 엔진을 고른다. openssl 이 있어야 linux-musl-arm64-openssl-3.0.x 로 확실히 고른다
 RUN apk add --no-cache openssl
 
